@@ -4,7 +4,7 @@
 ![backend](https://img.shields.io/badge/backend-Vulkan%20%2F%20RADV-red)
 ![GPU](https://img.shields.io/badge/GPU-RX%206800%20XT%2016%20GB-orange)
 
-**A 26.4B Mixture-of-Experts model writing 52 tokens a second on a 2020 consumer card —
+**A 26.4B Mixture-of-Experts model writing 52 tokens a second on a 2020 consumer card,
 through Vulkan. No ROCm, no CUDA, no cloud.**
 
 Measured llama.cpp Vulkan benchmarks for Inkling 2 Mini (26.4B MoE, 3.4B active) on an AMD
@@ -40,7 +40,7 @@ only the prelude experts to the CPU (`-ot "blk\.([0-5])\.ffn_.*_exps.*=CPU"`). M
 
 - On the file that **doesn't fit** (IQ4_NL): +13% generation, −13% prefill versus letting the
   driver spill. Marginal.
-- On the file that **already fits** (Q3_K_XL): a straight loss — prefill −26%, generation
+- On the file that **already fits** (Q3_K_XL): a straight loss, prefill −26%, generation
   −35%. Do not CPU-offload experts on a 16 GB card with a resident 12.68 GiB model.
 - The recipe's headline number (46 t/s with a 16.6 GB file) does not reproduce on RDNA2.
 
@@ -66,6 +66,21 @@ user unit: OpenAI-compatible endpoint on port 8882, `-ngl 99`, `-c 65536` with `
 cache, `--jinja`, and the vision projector. It binds `127.0.0.1` because llama-server has no
 authentication.
 
+65536 is the measured trade, not a guess. At `-c 131072` the same model and KV type used
+15.95 GiB of the card's 15.98 GiB, logged `Failed to allocate pinned memory` at load, and read a
+45.4k-token prompt at 73-85 tok/s. At `-c 65536` it uses 15.63 GiB, has 350 MB of room, and reads
+a 61k-token prompt at 141 tok/s for 431 s. Decode is flat across depth (53.3 shallow, 28.8 at
+8k, 29.9 at 60k), so the context size costs prefill, not generation.
+
+[`systemd/rustingstrata-inkling.service`](systemd/rustingstrata-inkling.service) is the same model
+on the [RustingStrata](https://github.com/RustingStudio/RustingStrata) engine, port 8899, also at
+64K. The two units carry `Conflicts=` on each other because one card cannot hold both, so
+switching is `systemctl --user start` on the other.
+
+On the same 61k-token prompt it reads at 228 tok/s
+(267 s) against this unit's 141 tok/s (431 s), and decodes at the same ~30 tok/s. It has no
+vision projector for this model.
+
 Inkling-specific flags and the dead ends (the stripped-RUNPATH "build failure", the empty
 `llama-bench | grep`, gated model repos, why Strata does not help on RDNA2) are in
 [docs/SETUP-NOTES.md](docs/SETUP-NOTES.md).
@@ -74,7 +89,7 @@ Inkling-specific flags and the dead ends (the stripped-RUNPATH "build failure", 
 
 llama.cpp b12669 exposes `--spec-type draft-dspark` and Inkling 2 Mini ships a small DSpark
 drafter (`dspark-*.gguf`). Speculative drafting is the obvious next multiplier on top of
-52 t/s — untested here so far.
+52 t/s, untested here so far.
 
 ## Scope
 

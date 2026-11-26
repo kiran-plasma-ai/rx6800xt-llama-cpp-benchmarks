@@ -37,7 +37,7 @@ llama.cpp`, repoint `llama.cpp-current` and the four `~/.local/bin` symlinks at
 
 cmake came from `uv tool install cmake` (4.4.5). Vulkan headers are cloned to
 `/tmp/Vulkan-Headers` and SPIRV-Headers built into `/tmp/spirv-headers-install`; both are
-temporary and must be re-created after a reboot — the script does that.
+temporary and must be re-created after a reboot; the script does that.
 
 ## Service
 
@@ -65,7 +65,7 @@ curl -sf http://127.0.0.1:8882/health   # ~30 s to load; prints {"status":"ok"}
   `--chat-template-kwargs '{"reasoning_effort": "low"}'` or a request-level
   `chat_template_kwargs`; support in llama.cpp is recent (b12633+).
 - Thinking comes back in `reasoning_content`, the answer in `content`. A small `max_tokens`
-  can be eaten entirely by reasoning, leaving `content` empty — that is not a broken server.
+  can be eaten entirely by reasoning, leaving `content` empty; that is not a broken server.
 - Text-only re-quantizations (some community builds drop them) have no vision tower and no
   MTP drafter: drop `--mmproj` and any `dspark` argument for those.
 
