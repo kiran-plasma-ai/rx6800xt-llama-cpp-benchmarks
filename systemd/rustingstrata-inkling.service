@@ -1,0 +1,19 @@
+[Unit]
+Description=RustingStrata server (Inkling 2 Mini, Vulkan, 64K, text only)
+After=network.target
+# One card: the two engines cannot hold their weights at the same time.
+Conflicts=llama-server-inkling.service
+
+[Service]
+Type=simple
+# No llama.cpp libraries are loaded; the binary carries its own Vulkan path.
+ExecStart=%h/src/RustingStrata/target/release/rustingstrata serve \
+    --model %h/models/inkling2/Inkling-2-Mini-UD-Q3_K_XL.gguf \
+    --backend vulkan \
+    --ctx 65536 \
+    --addr 127.0.0.1:8899
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

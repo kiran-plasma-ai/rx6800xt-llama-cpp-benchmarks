@@ -62,8 +62,9 @@ The build script fetches Vulkan headers into `/tmp` when the distro has none, cl
 ## Serve it
 
 [`systemd/llama-server-inkling.service`](systemd/llama-server-inkling.service) is a systemd
-user unit: OpenAI-compatible endpoint on port 8882, `-ngl 99`, `-c 131072` with `q8_0` KV
-cache, `--jinja`. It binds `127.0.0.1` because llama-server has no authentication.
+user unit: OpenAI-compatible endpoint on port 8882, `-ngl 99`, `-c 65536` with `q8_0` KV
+cache, `--jinja`, and the vision projector. It binds `127.0.0.1` because llama-server has no
+authentication.
 
 Inkling-specific flags and the dead ends (the stripped-RUNPATH "build failure", the empty
 `llama-bench | grep`, gated model repos, why Strata does not help on RDNA2) are in

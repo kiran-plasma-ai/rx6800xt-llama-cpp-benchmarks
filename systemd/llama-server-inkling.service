@@ -1,6 +1,8 @@
 [Unit]
-Description=llama.cpp server (Inkling 2 Mini, Vulkan)
+Description=llama.cpp server (Inkling 2 Mini, Vulkan, 64K)
 After=network.target
+# One card: the two engines cannot hold their weights at the same time.
+Conflicts=rustingstrata-inkling.service
 
 [Service]
 Type=simple
@@ -11,7 +13,7 @@ ExecStart=%h/.local/bin/llama-server \
     -m %h/models/inkling2/Inkling-2-Mini-UD-Q3_K_XL.gguf \
     --mmproj %h/models/inkling2/mmproj-Inkling-2-Mini-Q8_0.gguf \
     -ngl 99 \
-    -c 131072 \
+    -c 65536 \
     --cache-type-k q8_0 \
     --cache-type-v q8_0 \
     --jinja \

@@ -77,8 +77,13 @@ curl -sf http://127.0.0.1:8882/health   # ~30 s to load; prints {"status":"ok"}
 - **`llama-bench` output and pipes.** The results table is printed at the end of the run;
   piping it through `grep` has come back empty. Redirect the full output to a log and grep
   the log (`bench/bench.sh` does this).
-- **Context size is not free.** `-c 131072` with `q8_0` KV fits next to the 12.68 GiB
-  Q3_K_XL on 16 GB, but leaves little room for a second process using the GPU.
+- **Context size is not free.** At `-c 131072` with `q8_0` KV the service sat at 15.95 GiB of
+  the card's 15.98 GiB, logged `Failed to allocate pinned memory` at load, and read a 45.4k-token
+  prompt at only 73-85 tok/s. `-c 65536` uses 15.63 GiB and reads a 61k-token prompt at 141 tok/s.
+  Decode barely moves with context (53.3 shallow, 28.8 at 8k, 29.9 at 60k), so a large `-c` buys
+  prefill pain and no generation speed.
+- **The two engines cannot share the card.** `llama-server-inkling` and `rustingstrata-inkling`
+  carry `Conflicts=` on each other; each needs ~13-16 GiB. Use one at a time.
 - **Gated model repositories.** Some quant repositories are gated. `README.md` is readable
   without approval; the `.gguf` files return `403 GatedRepo` until the account clicks *Agree
   and access repository* in a browser. There is no API route for that click
