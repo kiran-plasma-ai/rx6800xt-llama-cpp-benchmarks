@@ -69,7 +69,7 @@ authentication.
 65536 is the measured trade, not a guess. At `-c 131072` the same model and KV type used
 15.95 GiB of the card's 15.98 GiB, logged `Failed to allocate pinned memory` at load, and read a
 45.4k-token prompt at 73-85 tok/s. At `-c 65536` it uses 15.63 GiB, has 350 MB of room, and reads
-a 61k-token prompt at 141 tok/s for 431 s. Decode is flat across depth (53.3 shallow, 28.8 at
+a 62,438-token prompt at 145 tok/s for 431 s. Decode is flat across depth (53.3 shallow, 28.8 at
 8k, 29.9 at 60k), so the context size costs prefill, not generation.
 
 [`systemd/rustingstrata-inkling.service`](systemd/rustingstrata-inkling.service) is the same model
@@ -77,8 +77,8 @@ on the [RustingStrata](https://github.com/RustingStudio/RustingStrata) engine, p
 64K. The two units carry `Conflicts=` on each other because one card cannot hold both, so
 switching is `systemctl --user start` on the other.
 
-On the same 61k-token prompt it reads at 228 tok/s
-(267 s) against this unit's 141 tok/s (431 s), and decodes at the same ~30 tok/s. It has no
+On the same 62,438-token prompt it reads at 234 tok/s
+(267 s) against this unit's 145 tok/s (431 s), and decodes at the same ~30 tok/s. It has no
 vision projector for this model.
 
 Inkling-specific flags and the dead ends (the stripped-RUNPATH "build failure", the empty

@@ -79,7 +79,7 @@ curl -sf http://127.0.0.1:8882/health   # ~30 s to load; prints {"status":"ok"}
   the log (`bench/bench.sh` does this).
 - **Context size is not free.** At `-c 131072` with `q8_0` KV the service sat at 15.95 GiB of
   the card's 15.98 GiB, logged `Failed to allocate pinned memory` at load, and read a 45.4k-token
-  prompt at only 73-85 tok/s. `-c 65536` uses 15.63 GiB and reads a 61k-token prompt at 141 tok/s.
+  prompt at only 73-85 tok/s. `-c 65536` uses 15.63 GiB and reads a 62,438-token prompt at 145 tok/s.
   Decode barely moves with context (53.3 shallow, 28.8 at 8k, 29.9 at 60k), so a large `-c` buys
   prefill pain and no generation speed.
 - **The two engines cannot share the card.** `llama-server-inkling` and `rustingstrata-inkling`
