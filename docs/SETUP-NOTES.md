@@ -89,6 +89,12 @@ curl -sf http://127.0.0.1:8882/health   # ~30 s to load; prints {"status":"ok"}
   CPU; measured at both 96K and 128K it dropped prefill to 75-78 tok/s and decode to 4-5 tok/s.
 - **`-ot` on two blocks freed nothing.** Offloading `blk.0` and `blk.23` experts to the CPU changed
   steady VRAM by 0.05 GiB, inside run-to-run noise, and the pattern did not reduce the model buffer.
+- **The q4_0 cache measured equal to q8_0 on objective tasks.** On a 24k-token document both returned
+  the ten planted codes in order, the exact invoice total and the exact verbatim quote; at 53k tokens
+  both still returned 10/10 in order. Both miscounted a word repeated seven times (`q4_0` 6, `q8_0` 5),
+  which is a model limitation. Test harness: build a document with planted facts, ask at temperature 0
+  with a fixed seed, score exact strings; give the model 6000 completion tokens because the template
+  spends a lot on reasoning and a small budget returns empty `content`.
 - **The two engines cannot share the card.** `llama-server-inkling` and `rustingstrata-inkling`
   carry `Conflicts=` on each other; each needs ~13-16 GiB. Use one at a time.
 - **Gated model repositories.** Some quant repositories are gated. `README.md` is readable

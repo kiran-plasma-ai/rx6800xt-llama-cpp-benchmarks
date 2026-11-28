@@ -88,6 +88,21 @@ At the old `-c 131072` with `q8_0` KV the same model used 15.95 GiB, logged
 is flat across depth (53.3 shallow, 28.8 at 8k, 29.9 at 60k), so context costs prefill, not
 generation.
 
+The cheaper cache did not cost measurable quality. One document with ten planted registration
+codes, twelve invoice amounts, a rare word repeated seven times and one verbatim sentence was
+tested at two sizes, `q4_0` against `q8_0`, temperature 0 with a fixed seed:
+
+| test | 24k-token document | 53k-token document |
+|---|---|---|
+| ten codes, recorded in order | 10/10 both | 10/10 both |
+| sum of twelve invoice amounts | exact both | not asked |
+| verbatim quote of the sentence | exact both | not asked |
+| count of the rare word (truth 7) | 6 with `q4_0`, 5 with `q8_0` | not asked |
+
+The only failure is the counting task, and the more precise cache did worse on it, so that is a
+model limitation rather than a cache effect. The comparison covers retrieval, exactness and
+numeric aggregation, not prose style.
+
 [`systemd/rustingstrata-inkling.service`](systemd/rustingstrata-inkling.service) is the same model
 on the [RustingStrata](https://github.com/RustingStudio/RustingStrata) engine, port 8899, also at
 64K. The two units carry `Conflicts=` on each other because one card cannot hold both, so
