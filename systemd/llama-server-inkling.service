@@ -21,6 +21,7 @@ ExecStart=%h/.local/bin/llama-server \
     --cache-type-v q4_0 \
     -ub 256 \
     --jinja \
+    --chat-template-kwargs '{"reasoning_effort":"medium"}' \
     --parallel 1 \
     --host 127.0.0.1 \
     --port 8882 \

@@ -95,6 +95,11 @@ curl -sf http://127.0.0.1:8882/health   # ~30 s to load; prints {"status":"ok"}
   which is a model limitation. Test harness: build a document with planted facts, ask at temperature 0
   with a fixed seed, score exact strings; give the model 6000 completion tokens because the template
   spends a lot on reasoning and a small budget returns empty `content`.
+- **Reasoning effort defaults to 0.9 and wastes the budget.** The template default spent 5543 chars of
+  reasoning across five short tasks and still got one wrong; `medium` answered all five with 1091
+  generated tokens. The unit now passes `--chat-template-kwargs '{"reasoning_effort":"medium"}'`, and a
+  request can still override it. With a small `max_tokens` the default can spend the whole budget on
+  thinking and return an empty `content`, which is easy to misread as a quality failure.
 - **The two engines cannot share the card.** `llama-server-inkling` and `rustingstrata-inkling`
   carry `Conflicts=` on each other; each needs ~13-16 GiB. Use one at a time.
 - **Gated model repositories.** Some quant repositories are gated. `README.md` is readable

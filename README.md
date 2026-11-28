@@ -112,6 +112,24 @@ On the same 62,438-token prompt it reads at 234 tok/s
 (267 s) against this unit's 145 tok/s (431 s), and decodes at the same ~30 tok/s. It has no
 vision projector for this model.
 
+## Reasoning effort
+
+The chat template defaults to `reasoning_effort` 0.9, and that default spends tokens on thinking
+instead of answering: with a 3000-token budget a hard question came back with empty `content`.
+The unit now passes `--chat-template-kwargs '{"reasoning_effort":"medium"}'`, so clients get a
+sane default without setting anything. Measured on five short checkable tasks (duration, fraction
+comparison, primes, a small function, translation), temperature 0, one seed:
+
+| effort | correct | reasoning chars | generated tokens |
+|---|---|---:|---:|
+| `low` | 4/5 | 2119 | 809 |
+| **`medium` (default now)** | **5/5** | **3035** | **1091** |
+| 0.9 (template default, the old behaviour) | 4/5 | 5543 | 1789 |
+
+Medium is the only setting that answers all five, and it does so with 60% of the tokens the old
+default burned. Its answers are the same length as before; the saving is pure reasoning churn.
+A request can still override the effort with `chat_template_kwargs` when a task needs more.
+
 Inkling-specific flags and the dead ends (the stripped-RUNPATH "build failure", the empty
 `llama-bench | grep`, gated model repos, why Strata does not help on RDNA2) are in
 [docs/SETUP-NOTES.md](docs/SETUP-NOTES.md).
