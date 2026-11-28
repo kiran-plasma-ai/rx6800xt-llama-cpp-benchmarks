@@ -1,5 +1,5 @@
 [Unit]
-Description=llama.cpp server (Inkling 2 Mini, Vulkan, 64K)
+Description=llama.cpp server (Inkling 2 Mini, Vulkan, 96K)
 After=network.target
 # One card: the two engines cannot hold their weights at the same time.
 Conflicts=rustingstrata-inkling.service
@@ -9,13 +9,17 @@ Type=simple
 # Installs strip RUNPATH; the libraries need this path.
 Environment=LD_LIBRARY_PATH=%h/.local/share/llama.cpp/lib
 # The multimodal build: model + vision projector.
+# Memory budget measured on this card with a 30k-token prompt: 96K at q4_0 KV with a 256 micro-batch
+# sits at 14.48 GiB steady and peaks at 14.49 GiB, leaving about 1.5 GiB for the desktop. The previous
+# 64K q8_0 unit peaked at 15.50 GiB and starved the compositor.
 ExecStart=%h/.local/bin/llama-server \
     -m %h/models/inkling2/Inkling-2-Mini-UD-Q3_K_XL.gguf \
     --mmproj %h/models/inkling2/mmproj-Inkling-2-Mini-Q8_0.gguf \
     -ngl 99 \
-    -c 65536 \
-    --cache-type-k q8_0 \
-    --cache-type-v q8_0 \
+    -c 98304 \
+    --cache-type-k q4_0 \
+    --cache-type-v q4_0 \
+    -ub 256 \
     --jinja \
     --parallel 1 \
     --host 127.0.0.1 \

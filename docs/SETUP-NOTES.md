@@ -77,11 +77,18 @@ curl -sf http://127.0.0.1:8882/health   # ~30 s to load; prints {"status":"ok"}
 - **`llama-bench` output and pipes.** The results table is printed at the end of the run;
   piping it through `grep` has come back empty. Redirect the full output to a log and grep
   the log (`bench/bench.sh` does this).
-- **Context size is not free.** At `-c 131072` with `q8_0` KV the service sat at 15.95 GiB of
-  the card's 15.98 GiB, logged `Failed to allocate pinned memory` at load, and read a 45.4k-token
-  prompt at only 73-85 tok/s. `-c 65536` uses 15.63 GiB and reads a 62,438-token prompt at 145 tok/s.
-  Decode barely moves with context (53.3 shallow, 28.8 at 8k, 29.9 at 60k), so a large `-c` buys
-  prefill pain and no generation speed.
+- **Context size is not free, and the micro-batch sets the peak.** A 30k-token prompt at
+  `-c 65536` with `q8_0` KV held 15.23 GiB and peaked at 15.50 GiB of the card's 15.98 GiB,
+  leaving 0.48 GiB for the desktop. At 96K with `q4_0` KV and `-ub 256` the same prompt sits at
+  14.48 GiB steady and peaks at 14.49 GiB, so 1.49 GiB stays free at the worst moment. Keep the
+  micro-batch at 256: at 512 the prefill spike reached 15.94 GiB, and at 128 the steady figure rose
+  to 15.74 GiB. `-c 131072` with `q8_0` KV used 15.95 GiB and logged `Failed to allocate pinned
+  memory`, so it does not fit. Decode barely moves with context (53.3 shallow, 28.8 at 8k, 29.9 at
+  60k), so a larger `-c` costs prefill, not generation.
+- **`-fit` is not a way out.** `-fit on -fitt 2048` keeps the margin by pushing expert layers to the
+  CPU; measured at both 96K and 128K it dropped prefill to 75-78 tok/s and decode to 4-5 tok/s.
+- **`-ot` on two blocks freed nothing.** Offloading `blk.0` and `blk.23` experts to the CPU changed
+  steady VRAM by 0.05 GiB, inside run-to-run noise, and the pattern did not reduce the model buffer.
 - **The two engines cannot share the card.** `llama-server-inkling` and `rustingstrata-inkling`
   carry `Conflicts=` on each other; each needs ~13-16 GiB. Use one at a time.
 - **Gated model repositories.** Some quant repositories are gated. `README.md` is readable

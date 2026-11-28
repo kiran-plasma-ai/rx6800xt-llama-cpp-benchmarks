@@ -62,15 +62,31 @@ The build script fetches Vulkan headers into `/tmp` when the distro has none, cl
 ## Serve it
 
 [`systemd/llama-server-inkling.service`](systemd/llama-server-inkling.service) is a systemd
-user unit: OpenAI-compatible endpoint on port 8882, `-ngl 99`, `-c 65536` with `q8_0` KV
-cache, `--jinja`, and the vision projector. It binds `127.0.0.1` because llama-server has no
-authentication.
+user unit: OpenAI-compatible endpoint on port 8882, `-ngl 99`, `-c 98304` with `q4_0` KV cache
+and a 256 micro-batch, `--jinja`, and the vision projector. It binds `127.0.0.1` because
+llama-server has no authentication.
 
-65536 is the measured trade, not a guess. At `-c 131072` the same model and KV type used
-15.95 GiB of the card's 15.98 GiB, logged `Failed to allocate pinned memory` at load, and read a
-45.4k-token prompt at 73-85 tok/s. At `-c 65536` it uses 15.63 GiB, has 350 MB of room, and reads
-a 62,438-token prompt at 145 tok/s for 431 s. Decode is flat across depth (53.3 shallow, 28.8 at
-8k, 29.9 at 60k), so the context size costs prefill, not generation.
+The memory budget is the constraint, not the model. Weights take 12.39 GiB of the card's
+15.98 GiB, and the desktop compositor holds about 0.8 GiB before any application asks for VRAM.
+Measured with a 30,021-token prompt:
+
+| context, KV, batch | steady | peak during prefill | free at peak | prefill | decode |
+|---|---:|---:|---:|---:|---:|
+| 64K, `q8_0`, ub 512 | 15.23 | 15.50 | 0.48 GiB | 254 tok/s | 36 tok/s |
+| **96K, `q4_0`, ub 256** | **14.48** | **14.49** | **1.49 GiB** | **252 tok/s** | **36 tok/s** |
+| 96K, `q4_0`, ub 512 | 14.85 | 15.94 | 0.04 GiB | 195 tok/s | 45 tok/s |
+| 96K, `q4_0`, ub 128 | 15.74 | 15.75 | 0.23 GiB | 300 tok/s | 40 tok/s |
+
+So 96K with `q4_0` KV and a 256 micro-batch is 50% more context than before while leaving
+three times the headroom, at the same prefill and decode speed. The micro-batch matters more than
+the KV type: it is what keeps the prefill spike down. `-fit on -fitt 2048` was tried and rejected,
+because it keeps the margin by pushing expert layers to the CPU and drops prefill to 75 tok/s and
+decode to 4 tok/s.
+
+At the old `-c 131072` with `q8_0` KV the same model used 15.95 GiB, logged
+`Failed to allocate pinned memory` at load, and read a 45.4k-token prompt at 73-85 tok/s. Decode
+is flat across depth (53.3 shallow, 28.8 at 8k, 29.9 at 60k), so context costs prefill, not
+generation.
 
 [`systemd/rustingstrata-inkling.service`](systemd/rustingstrata-inkling.service) is the same model
 on the [RustingStrata](https://github.com/RustingStudio/RustingStrata) engine, port 8899, also at
