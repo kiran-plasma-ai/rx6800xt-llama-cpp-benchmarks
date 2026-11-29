@@ -59,15 +59,10 @@ curl -sf http://127.0.0.1:8882/health   # ~30 s to load; prints {"status":"ok"}
 
 ## Inkling 2 Mini specifics
 
-- Arch `inkling2_loop`: 26.4B MoE, 3.4B active, 24 layers with layers 6–17 looped three
-  times, 128 experts (8 active), up to 1M context.
-- The chat template defaults `reasoning_effort` to 0.9 (`high`). Pass
-  `--chat-template-kwargs '{"reasoning_effort": "low"}'` or a request-level
-  `chat_template_kwargs`; support in llama.cpp is recent (b12633+).
-- Thinking comes back in `reasoning_content`, the answer in `content`. A small `max_tokens`
-  can be eaten entirely by reasoning, leaving `content` empty; that is not a broken server.
-- Text-only re-quantizations (some community builds drop them) have no vision tower and no
-  MTP drafter: drop `--mmproj` and any `dspark` argument for those.
+Architecture, serving flags, the 96K VRAM budget, the KV-quality test, reasoning effort and
+the vision setup are in [INKLING.md](INKLING.md). Two things stay relevant here: thinking
+comes back in `reasoning_content`, the answer in `content`, and a small `max_tokens` can
+return an empty `content` because reasoning ate the budget.
 
 ## Pitfalls
 
@@ -77,29 +72,9 @@ curl -sf http://127.0.0.1:8882/health   # ~30 s to load; prints {"status":"ok"}
 - **`llama-bench` output and pipes.** The results table is printed at the end of the run;
   piping it through `grep` has come back empty. Redirect the full output to a log and grep
   the log (`bench/bench.sh` does this).
-- **Context size is not free, and the micro-batch sets the peak.** A 30k-token prompt at
-  `-c 65536` with `q8_0` KV held 15.23 GiB and peaked at 15.50 GiB of the card's 15.98 GiB,
-  leaving 0.48 GiB for the desktop. At 96K with `q4_0` KV and `-ub 256` the same prompt sits at
-  14.48 GiB steady and peaks at 14.49 GiB, so 1.49 GiB stays free at the worst moment. Keep the
-  micro-batch at 256: at 512 the prefill spike reached 15.94 GiB, and at 128 the steady figure rose
-  to 15.74 GiB. `-c 131072` with `q8_0` KV used 15.95 GiB and logged `Failed to allocate pinned
-  memory`, so it does not fit. Decode barely moves with context (53.3 shallow, 28.8 at 8k, 29.9 at
-  60k), so a larger `-c` costs prefill, not generation.
-- **`-fit` is not a way out.** `-fit on -fitt 2048` keeps the margin by pushing expert layers to the
-  CPU; measured at both 96K and 128K it dropped prefill to 75-78 tok/s and decode to 4-5 tok/s.
-- **`-ot` on two blocks freed nothing.** Offloading `blk.0` and `blk.23` experts to the CPU changed
-  steady VRAM by 0.05 GiB, inside run-to-run noise, and the pattern did not reduce the model buffer.
-- **The q4_0 cache measured equal to q8_0 on objective tasks.** On a 24k-token document both returned
-  the ten planted codes in order, the exact invoice total and the exact verbatim quote; at 53k tokens
-  both still returned 10/10 in order. Both miscounted a word repeated seven times (`q4_0` 6, `q8_0` 5),
-  which is a model limitation. Test harness: build a document with planted facts, ask at temperature 0
-  with a fixed seed, score exact strings; give the model 6000 completion tokens because the template
-  spends a lot on reasoning and a small budget returns empty `content`.
-- **Reasoning effort defaults to 0.9 and wastes the budget.** The template default spent 5543 chars of
-  reasoning across five short tasks and still got one wrong; `medium` answered all five with 1091
-  generated tokens. The unit now passes `--chat-template-kwargs '{"reasoning_effort":"medium"}'`, and a
-  request can still override it. With a small `max_tokens` the default can spend the whole budget on
-  thinking and return an empty `content`, which is easy to misread as a quality failure.
+- **Memory and model tuning numbers live in [INKLING.md](INKLING.md).** That covers the context
+  and VRAM trade-offs, the `q4_0` against `q8_0` quality test, reasoning effort, and the rejected
+  `-fit` and `-ot` recipes.
 - **The two engines cannot share the card.** `llama-server-inkling` and `rustingstrata-inkling`
   carry `Conflicts=` on each other; each needs ~13-16 GiB. Use one at a time.
 - **Gated model repositories.** Some quant repositories are gated. `README.md` is readable

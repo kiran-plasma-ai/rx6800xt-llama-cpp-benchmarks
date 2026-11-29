@@ -86,5 +86,6 @@ checked and rejected for this hardware:
   not apply.
 
 The one idea worth borrowing is speculative drafting. llama.cpp b12669 exposes
-`--spec-type draft-dspark` and Inkling 2 Mini ships a small DSpark drafter (`dspark-*.gguf`);
-that is untested here and would be the next thing to measure.
+`--spec-type draft-dspark` and Inkling 2 Mini ships a small DSpark drafter (`dspark-*.gguf`).
+It was measured later and loses at every window on this card; see
+[docs/LLAMACPP.md](docs/LLAMACPP.md).
