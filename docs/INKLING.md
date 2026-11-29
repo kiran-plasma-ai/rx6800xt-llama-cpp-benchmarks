@@ -31,8 +31,13 @@ VRAM in GiB of the card's 15.98, measured with a 30,021-token prompt:
 
 96K with `q4_0` KV and a 256 micro-batch gives 50% more context than the old 64K unit while
 leaving three times the headroom, at the same prefill and decode speed. The micro-batch, not the
-KV quantization, sets the prefill spike. Decode is flat across depth (53.3 shallow, 28.8 at 8k,
-29.9 at 60k), so context costs prefill, not generation.
+KV quantization, sets the prefill spike.
+
+Decode is flat across depth (53.3 shallow, 28.8 at 8k, 29.9 at 60k), so context costs prefill,
+not generation.
+
+All the measurements above ran with the desktop active, compositor holding about 0.8 GiB. The
+free column is what a live session had left, which is the useful number on a 16 GB card.
 
 ## Tuning attempts that lost
 

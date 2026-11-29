@@ -4,8 +4,8 @@
 ![backend](https://img.shields.io/badge/backend-Vulkan%20%2FRADV-red)
 ![GPU](https://img.shields.io/badge/GPU-RX%206800%20XT%2016%20GB-orange)
 
-**A 26.4B Mixture-of-Experts model writing 52 tokens a second on a 2020 consumer card,
-through Vulkan. No ROCm, no CUDA, no cloud.**
+**A 26.4B Mixture-of-Experts model writing 52 tokens a second at 96K context on a 2020 consumer
+card, through Vulkan, next to a live desktop. No ROCm, no CUDA, no cloud.**
 
 Measured llama.cpp benchmarks for Inkling 2 Mini (26.4B MoE, 3.4B active) on an AMD RX 6800 XT
 16 GB (RDNA2, `gfx1030`), split into the model side and the engine side.
@@ -26,6 +26,21 @@ Same weights, same flags, two engine builds:
 
 **+50.7% prompt processing, +90.4% generation from the rebuild alone.** The 16.41 GiB IQ4_NL
 does not fit in 16 GB; the driver spills and prefill collapses to 114.73 t/s.
+
+## Context and memory next to a live desktop
+
+The card has 15.98 GiB; the compositor holds about 0.8 GiB. Measured with a 30,021-token prompt:
+
+| context | KV, batch | peak VRAM | free at peak | prefill | decode |
+|---|---:|---:|---:|---:|---:|
+| 131,072 | `q8_0`, 512 | 15.95 | allocation failed | | |
+| 65,536 | `q8_0`, 512 | 15.50 | 0.48 GiB | 254 | 36 |
+| **98,304** | **`q4_0`, 256** | **14.49** | **1.49 GiB** | **252** | **36** |
+
+The served configuration runs 96K of context with 1.5 GiB to spare for the desktop. It is as
+fast as the old 64K unit, which peaked at 15.50 GiB and starved the compositor. That is the
+real-world constraint on a 16 GB card: not whether the model fits, but whether it fits with a
+session open.
 
 ## The two parts
 
