@@ -1,7 +1,7 @@
 # Results
 
-All numbers measured on the machine described in the [README](README.md), on 2026-11-25,
-with an idle GPU (no server process holding VRAM).
+Numbers in the tables below were measured on the machine described in the [README](README.md),
+on 2026-11-25 unless a section says otherwise, with an idle GPU (no server process holding VRAM).
 
 ## Method
 

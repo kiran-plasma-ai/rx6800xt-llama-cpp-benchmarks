@@ -77,10 +77,6 @@ return an empty `content` because reasoning ate the budget.
   `-fit` and `-ot` recipes.
 - **The two engines cannot share the card.** `llama-server-inkling` and `rustingstrata-inkling`
   carry `Conflicts=` on each other; each needs ~13-16 GiB. Use one at a time.
-- **Gated model repositories.** Some quant repositories are gated. `README.md` is readable
-  without approval; the `.gguf` files return `403 GatedRepo` until the account clicks *Agree
-  and access repository* in a browser. There is no API route for that click
-  (`/api/models/<repo>/ask-access` and friends return 404), so it cannot be automated.
 - **Strata** (the HIP/CUDA engine) does not help on this card: no Vulkan backend, the
   `gfx1030` path has no matrix cores or hipBLASLt kernels (its prompt GEMMs fall back to
   generic rocBLAS, ~6.6x slower), and its own Inkling row for RDNA2 is an RX 6700 XT at

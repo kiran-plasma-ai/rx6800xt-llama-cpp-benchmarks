@@ -6,20 +6,24 @@ serving configuration is in [INKLING.md](INKLING.md); raw tables are in [../RESU
 
 ## Builds
 
-Same weights (`Inkling-2-Mini-UD-Q3_K_XL.gguf`), same flags in one session:
+Same weights (`Inkling-2-Mini-UD-Q3_K_XL.gguf`) and flags. Sessions differ because the server and
+the bench cannot hold the card at the same time:
 
-| llama.cpp | pp512 t/s | tg128 t/s |
-|---|---:|---:|
-| e6d624b | 537.87 | 27.40 |
-| **b12669** (served) | 815.96 | 54.70 |
-| v1.1.0 (`1715275`) | 841.52 | 58.85 |
-| master (`115deee`) | 27.62 | 10.23 |
+| llama.cpp | measured | pp512 t/s | tg128 t/s |
+|---|---|---:|---:|
+| e6d624b | 2026-11-25 | 537.87 | 27.40 |
+| **b12669** (served) | 2026-11-28 | 815.96 | 54.70 |
+| v1.1.0 (`1715275`) | 2026-11-28 | 841.52 | 58.85 |
+| master (`115deee`) | 2026-11-28 | 27.62 | 10.23 |
 
-The rebuild from e6d624b to b12669 was the single biggest gain, +50% prompt and +90%
-generation. v1.1.0 is another +3% prompt and +8% generation at shallow depth but loses at
-depth: at 96K with a 30k-token prompt it prefills at 203 tok/s and decodes at 27, against 252
-and 36 for b12669, and it peaks 1.3 GiB higher. The unit exists for long context, so it stays on
-b12669.
+Within the 2026-11-28 session, v1.1.0 is +3% prompt and +8% generation over b12669. The larger
+step from e6d624b to b12669 is the 2026-11-25 pair: +50.7% prompt and +90.4% generation. That
+run went 537.87 to 810.33 tok/s prompt and 27.40 to 52.17 generation, so read cross-session
+ratios as approximate.
+
+v1.1.0 loses at depth: at 96K with a 30k-token prompt it prefills at 203 tok/s and decodes at
+27, against 252 and 36 for b12669, and it peaks 1.3 GiB higher. The unit exists for long
+context, so it stays on b12669.
 
 Master is a 30x regression for this model and is not a backend problem: `hy_v3` on the same two
 builds is identical (1577/118 against 1583/118). The fault is in the `inkling2_loop` graph,
@@ -39,13 +43,17 @@ Fitting `llama-bench -p N -n 0` gives the per-graph cost of this backend:
 | Inkling 2 Mini | 12.5 ms | 4.8 ms |
 | 1.8B dense | 4.0 ms | 0.29 ms |
 
-A single-token decode is 17.3 ms, about 72% of it fixed. At batch 4 the same graph costs 31.1 ms
-(7.8 ms per token), at batch 8 50.8 ms (6.35). This one model explains three results: batching
+A single-token decode is 17.3 ms, about 72% of it fixed. A batch-of-4 forward pass costs 31.1 ms
+(7.8 ms per token), batch-of-8 50.8 ms (6.35). This model explains three results. Batching
 amortizes well, speculative drafting cannot pay on this card, and a small model costs far less
 per graph.
 
-`GGML_VK_PERF_LOGGER=1` on one decode graph shows why. llama.cpp issues roughly 7,000 Vulkan
-dispatches per token at about 2.5 us of GPU time each, and the elementwise chain dominates:
+`GGML_VK_PERF_LOGGER=1` counted 7,408 Vulkan dispatches in one decode graph. Instrumented, that
+graph takes 31.7 ms against 17.3 uninstrumented, because each timestamp query serialises. The
+profiled run itself decoded at 26 tok/s. Use the counts and shares, not the sums.
+
+Dividing the real 17.3 ms by 7,408 gives about 2.3 us per dispatch. Most are 1.5-4 us elementwise
+ops, and they dominate:
 
 | op | count | total |
 |---|---:|---:|
@@ -59,13 +67,12 @@ dispatches per token at about 2.5 us of GPU time each, and the elementwise chain
 | REPEAT | 208 | 0.60 ms |
 
 The GEMVs are the minority: expert `MUL_MAT_ID` about 5.5 ms, dense `MUL_MAT_VEC` about 5.3 ms,
-`FLASH_ATTN_EXT` only 0.29 ms. Absolute totals are inflated by the timestamp queries the logger
-adds, so read the shares, not the sum.
+`FLASH_ATTN_EXT` only 0.29 ms.
 
-The fixed cost is GPU-side, not CPU launch. Disabling the async path changes nothing
-(54.73 against 54.18 tok/s), so a CUDA-graph style replay would not help; only fewer fused ops
-per token would, and that is upstream graph work. Of the backend's own switches, none helps:
-fusion off 53.08, descriptor reuse off 54.58, graph optimisation off 48.34.
+The fixed cost is GPU-side, not CPU launch. Disabling the async path changes nothing (54.73
+against 54.18 tok/s), so a CUDA-graph style replay would not help. Only fewer fused ops per token
+would, and that is upstream graph work. Of the backend's own switches, none helps: fusion off
+53.08, descriptor reuse off 54.58, graph optimisation off 48.34.
 
 ## The quantization format matters per FLOP
 
@@ -84,18 +91,18 @@ K-quant and IQ expert blocks when choosing a GGUF for this card.
 
 ## Speculative decoding (DSpark), measured
 
-b12669 exposes `--spec-type draft-dspark`; the DSpark drafter that loads is the llama.cpp-shaped
-`dspark-333M.gguf` on a v1.1.0 build (the other local drafter is a different head design). Through
-the server, 8K f16 KV, 579-token prompt, 48 tokens out:
+b12669 exposes `--spec-type draft-dspark`; the drafter that loads is the llama.cpp-shaped
+`dspark-333M.gguf` on a v1.1.0 build. Through the server, 8K f16 KV, a 541-token prompt, 48
+tokens out:
 
-| setup | decode t/s | acceptance |
-|---|---:|---:|
-| no drafter | **58.85** | |
-| drafter, `n-max 3` | 31 | 0.458 |
-| drafter, `n-max 2` | 38 | 0.675 |
-| drafter, `n-max 1` | 34 | 0.679 |
+| setup | decode t/s | vs baseline | acceptance |
+|---|---:|---:|---:|
+| no drafter | **56.1** | | |
+| drafter, `n-max 3` | 31.0 | -45% | 0.458 |
+| drafter, `n-max 2` | 38.4 | -32% | 0.675 |
+| drafter, `n-max 1` | 34.7 | -38% | 0.679 |
 
-Drafting is a net loss at every window: a draft step is a full graph (about 14 ms) and the
+Drafting is a net loss at every window. A draft step is a full graph (about 14 ms) and the
 verified batch only saves the per-token term. `--spec-draft-ngl` defaults to 0, so without an
 explicit flag the drafter runs on the CPU; that changes throughput by about 3% here, which
 confirms the drafter math is not the bottleneck.
@@ -104,8 +111,10 @@ confirms the drafter math is not the bottleneck.
 
 A community ROCm 7.14 container image (llama.cpp base from late 2026, about 72 commits behind
 b12669) runs on this card through the container's own runtime. It cannot load `inkling2_loop`,
-so the Inkling comparison is impossible with it. On a 27B ternary model at 32K the container
-prefilled at 355 tok/s against 500 for the Vulkan fork, and decoded at 40 against 44.8.
+so the Inkling comparison is impossible with it. On a 27B ternary model at 32K it prefilled at
+355 tok/s on a 541-token prompt. The Vulkan fork reached 500 on pp512, and decode was 40 against
+44.8.
 
-The HIP patch set's wins are RDNA3/RDNA4 matrix-core designs, so Vulkan remains the backend
-for this card.
+The two runs used different prompt sizes, so read that as a direction, not a ratio. The patch
+set targets RDNA3/RDNA4 matrix cores, which this card does not have, so Vulkan remains the
+backend here.

@@ -33,11 +33,12 @@ VRAM in GiB of the card's 15.98, measured with a 30,021-token prompt:
 leaving three times the headroom, at the same prefill and decode speed. The micro-batch, not the
 KV quantization, sets the prefill spike.
 
-Decode is flat across depth (53.3 shallow, 28.8 at 8k, 29.9 at 60k), so context costs prefill,
-not generation.
+Shallow decode is 53.3 tok/s with `q8_0` KV. The served configuration decodes at 36 after a
+30k-token prompt. The 64K unit runs near 30 at 61k depth, so the rate is roughly flat once the
+prompt passes 8k.
 
-All the measurements above ran with the desktop active, compositor holding about 0.8 GiB. The
-free column is what a live session had left, which is the useful number on a 16 GB card.
+All rows ran with the desktop compositor holding about 0.8 GiB ("nothing else loaded"). The free
+column is unallocated headroom on top of that, which is the useful number on a 16 GB card.
 
 ## Tuning attempts that lost
 
@@ -45,7 +46,8 @@ free column is what a live session had left, which is the useful number on a 16 
 - Prelude-expert offload (`-ot "blk\.([0-5])\.ffn_.*_exps.*=CPU"`) on the resident 12.68 GiB
   file: prefill -26%, decode -35%. The spill case and the full table are in [../RESULTS.md](../RESULTS.md).
 - Offloading blocks 0 and 23 only: 0.05 GiB, inside run-to-run noise.
-- `-c 131072` with `q8_0` KV: 15.95 GiB used, `Failed to allocate pinned memory` at load.
+- `-c 131072` with `q8_0` KV: 15.95 GiB used and a `Failed to allocate pinned memory` warning at
+  load. It runs, leaving 0.03 GiB, and prefills at 73-85 tok/s on a 45.4k-token prompt.
 
 ## The cheaper cache kept the facts
 
