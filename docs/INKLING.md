@@ -101,3 +101,34 @@ a 62,438-token prompt at 234 tok/s against this unit's 145 tok/s; both decode at
 
 The units carry `Conflicts=` on each other because one card cannot hold both. The full
 head-to-head is in [../RESULTS.md](../RESULTS.md).
+
+## Huihui abliterated variant and llama.cpp d4adfb47
+
+A community abliteration of the same base model, `Huihui-Inkling-2-Mini-abliterated-GSQ-RCO-IQ3_S`, was checked against the resident Caveling IQ3_S file. Both are 26B-class `inkling2_loop` models and run on the same Vulkan backend.
+
+The Huihui file passed a static audit before loading: its SHA-256 matched the Hugging Face LFS object, the GGUF contains 704 tensors and the standard Inkling metadata, tensor data ends exactly at the file end, and the 6,868-character chat template contains no script or network calls. The only URL metadata are the Apache license and the Huihui account. One case-insensitive `eval(` byte match was inside the weight region, not text.
+
+### Same-build comparison
+
+`llama-bench`, b12669, q4_0 KV, `-fa on`, `ub512`, 512 prompt / 128 generated, one run:
+
+| model | pp512 | tg128 | pp512 @ 32K | tg128 @ 32K |
+|---|---:|---:|---:|---:|
+| Huihui IQ3_S | 808.8 | 58.3 | 314.4 | 49.0 |
+| Caveling IQ3_S | 814.6 | 56.6 | 319.6 | 47.9 |
+
+The difference is within run-to-run noise: Huihui is not a speed upgrade over Caveling. Its difference is the abliteration itself, which was not evaluated for refusal behavior or general quality.
+
+### Build comparison at long context
+
+The newer llama.cpp build changes the picture at depth. Values are `pp512` / `tg128` tok/s, q4_0 KV, `-fa on`, `ub512`, model-only `llama-bench` (no vision projector), one run per depth:
+
+| build | 64K | 96K | 128K |
+|---|---:|---:|---:|
+| b12669 | 105.2 / 35.2 | not completed | not attempted |
+| d4adfb47 | **381.1 / 55.5** | **297.4 / 52.5** | **242.1 / 49.7** |
+
+The b12669 96K attempt spilled about 8.6 GiB into GTT and was still running without a row after 8+ minutes; `ub256` did not clear it. The 128K row was not attempted on b12669 after that failure. The d4adfb47 rows all completed, including 128K. This is an engine-level gain, not a DSpark result; no drafter was used.
+
+The production Huihui unit serves 96K with q4_0 KV at port 8882 and no LoRA. A second versioned unit for the d4adfb47 build is kept for build-isolated tests. The 128K number is model-only; the served unit remains at 96K, and a 128K service would need a separate context and vision-memory check.
+

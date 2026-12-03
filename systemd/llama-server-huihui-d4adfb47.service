@@ -1,0 +1,35 @@
+[Unit]
+Description=llama.cpp server (Huihui Inkling 2 Mini abliterated, llama.cpp d4adfb47 dev, Vulkan, 96K)
+After=network.target
+# Versioned dev unit. Port 8882 is shared with the production Huihui/Caveling
+# services on purpose so the harness never needs a per-build endpoint.
+Conflicts=llama-server-huihui.service llama-server-inkling.service llama-server-inkling-ablate.service llama-server-bonsai.service llama-server-hy-mt3.service llama-server-surya.service llama-server-qwen3-8b.service rustingstrata-inkling.service llama-server-caveling.service llama-server-caveling-stats.service llama-server-caveling-pi.service llama-server-qwen38-27b.service llama-server-qwen35-9b.service
+
+[Service]
+Type=simple
+Environment=LD_LIBRARY_PATH=%h/.local/share/llama.cpp-d4adfb47/lib
+# llama.cpp 1.1.0-dev (build 1, commit d4adfb47), Vulkan/RADV.
+# Same model, projector, 96K q4_0 KV, ub512 and alias as production.
+# The executable's RUNPATH is stripped; the library path is set above.
+ExecStart=%h/.local/share/llama.cpp-d4adfb47/bin/llama-server \
+    -m %h/models/huihui/GSQ-RCO/Huihui-Inkling-2-Mini-abliterated-GSQ-RCO-IQ3_S.gguf \
+    --mmproj %h/models/inkling2/mmproj-Inkling-2-Mini-Q8_0.gguf \
+    -ngl 99 \
+    -fa on \
+    -c 98304 \
+    --cache-type-k q4_0 \
+    --cache-type-v q4_0 \
+    -ub 512 \
+    --jinja \
+    --metrics \
+    --chat-template-kwargs '{"reasoning_effort":"medium"}' \
+    --alias huihui-2-mini \
+    --parallel 1 \
+    --host 127.0.0.1 \
+    --port 8882 \
+    --timeout 600
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target
