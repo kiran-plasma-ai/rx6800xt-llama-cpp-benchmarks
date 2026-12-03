@@ -41,6 +41,15 @@ engine gain, not a DSpark result; no drafter was used.
 The older e6d624b-to-b12669 rebuild that nearly doubled shallow throughput is kept in
 [RESULTS.md](RESULTS.md) as a historical baseline.
 
+## Live Huihui session
+
+![llm-visuals view of the Huihui unit after 242 requests](docs/images/llm-visuals-huihui-rx6800xt-2026-12-03-20-21-23.png)
+
+The `llm-visuals` view of the Huihui unit on 2026-12-03 is live-session telemetry, not a
+controlled benchmark. It covers 242 requests, 103,397 generated tokens, and 701,507 prefilled
+tokens. GPU energy is 396.4 Wh, and VRAM use is 14.0 of 16 GB.
+Mean decode falls from 59.6 t/s at 8K to 48.9 t/s at 96-101K.
+
 ## Context and memory with the desktop running
 
 This section describes the original Inkling unit on b12669. 96K of context fits with 1.49 GiB
