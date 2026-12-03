@@ -6,13 +6,19 @@ whether speculative decoding pays, and how HIP compares. Model serving is in
 
 ## Builds
 
-Serve b12669. v1.1.0 wins shallow depth and loses at 96K, and master collapses for this model.
-Sessions differ because the server and the bench cannot hold the card at once:
+The original Inkling unit is on b12669. The Huihui production unit uses d4adfb47, which is much
+faster at long context on that file: at 64K it reaches 381.1 / 55.5 tok/s against 105.2 / 35.2
+for b12669, and it completes 96K and 128K where b12669 spills. Those depth numbers are in
+[INKLING.md](INKLING.md).
+
+The shallow table below compares the older Inkling file across b12669, e6d624b, v1.1.0 and the
+old master snapshot. It is not the current Huihui result. Sessions differ because the server and
+the bench cannot hold the card at once:
 
 | llama.cpp | measured | pp512 t/s | tg128 t/s |
 |---|---|---:|---:|
 | e6d624b | 2026-11-25 | 537.87 | 27.40 |
-| **b12669** (served) | 2026-11-28 | 815.96 | 54.70 |
+| **b12669** (original Inkling) | 2026-11-28 | 815.96 | 54.70 |
 | v1.1.0 (`1715275`) | 2026-11-28 | 841.52 | 58.85 |
 | master (`115deee`) | 2026-11-28 | 27.62 | 10.23 |
 
@@ -21,13 +27,12 @@ e6d624b pair is from 2026-11-25: +50.7% prompt and +90.4% generation to b12669, 
 810.33 and 27.40 to 52.17. Read cross-session ratios as approximate.
 
 v1.1.0 loses at depth: at 96K with a 30k-token prompt it prefills at 203 tok/s and decodes at
-27, against 252 and 36 for b12669, and it peaks 1.3 GiB higher. The unit exists for long
-context, so it stays on b12669.
+27, against 252 and 36 for b12669, and it peaks 1.3 GiB higher. The original unit stays on
+b12669; the Huihui unit uses d4adfb47.
 
-Master is a 30x regression for this model and not a backend problem: `hy_v3` on the same two
-builds is identical (1577/118 against 1583/118). The fault is in the `inkling2_loop` graph,
-most likely the `mix()` change that puts the routing scores in `src0` and leaves quantized
-expert weights in `src1`.
+The old master snapshot at `115deee` was a 30x regression for this model; it is not a backend
+problem (`hy_v3` on the same builds is identical: 1577/118 against 1583/118). That regression
+does not describe d4adfb47, which is the build now used for the Huihui long-context result.
 
 Reproduce with [`bench/build-llama-vulkan.sh`](../bench/build-llama-vulkan.sh) and
 [`bench/bench.sh`](../bench/bench.sh). Install under an explicit prefix and swap directories;
