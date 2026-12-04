@@ -7,8 +7,8 @@
 **A 26B-class Inkling model writes 55.5 tokens a second at 64K context, 52.5 at 96K, and 49.7 at
 128K on the d4adfb47 build.**
 
-**Qwen4-35B-A3B generates 98.4 tokens a second with a 128K context allocation, measured on a
-481-token prompt, at 0.65 Wh per 1k generated tokens gross.**
+**Qwen4-35B-A3B generates 73.5 tokens a second on a 129,001-token prompt, with 964 t/s
+prefill and 0.080 Wh per 1k prompt tokens gross.**
 
 **The Huihui unit serves 96K of context on a 2020 consumer card through Vulkan, next to a running
 compositor. No ROCm, no CUDA, no cloud.**
@@ -51,8 +51,8 @@ The older e6d624b-to-b12669 rebuild that nearly doubled shallow throughput is ke
 ## Qwen4-35B-A3B, 128K text service
 
 Qwen4 has a different shape: 35B total, 3B active, and a separate 20B ngram table that stays
-on CPU/disk. It runs on the same card at 128K with IQ2_S and q4 KV, leaving about 0.9 GiB free.
-This unit is **text only**: no vision projector and no MTP head.
+on CPU/disk. It runs on the same card at 128K with IQ2_S and q4 KV, leaving about 0.6 GiB free
+at peak. This unit is **text only**: no vision projector and no MTP head.
 
 `llama-bench` cannot load the separate PLE shard in b12973 (`--ple` is not registered for
 `LLAMA_EXAMPLE_BENCH`), so these are `llama-server` `/completion` measurements, not a
@@ -63,17 +63,17 @@ This unit is **text only**: no vision projector and no MTP head.
 | 481 input / 128 output, median of 3 | 1,588 t/s | 98.4 t/s | 0.648 Wh/1k generated (0.540 net) |
 | 4,091 input / 1 output, one warmed run | 1,938 t/s | — | 0.041 Wh/1k prompt (0.037 net) |
 | 63,501 input / 1 output, one cold run | 1,183 t/s | — | 0.066 Wh/1k prompt (0.059 net) |
+| **129,001 input / 128 output, one cold run** | **964 t/s** | **73.5 t/s** | **0.080 Wh/1k prompt (0.071 net)** |
 
-Peak VRAM was 14.9 GiB. The short runs used no prefix cache. Energy is whole-request GPU PPT
-from `power1_average`, sampled every 100 ms; the gross figure includes the 481-token prompt and
-the 31.1 W idle floor, and net subtracts the idle floor.
+Peak VRAM was 15.34 GiB at 129K; the short run peaked at 14.9 GiB. No run used prefix cache.
+Energy is whole-request GPU PPT from `power1_average`, sampled every 100 ms; the gross figure
+includes the prompt and the 31.1 W idle floor, and net subtracts the idle floor.
 
-The published llamaperf report is an earlier repeat on the same service at 1,509.8 t/s prefill
-and 97.2 t/s generation; the table above is the later median.
+Real 128K llamaperf report: https://llamaperf.com/report/f5b9da82-b292-4503-87f7-534b93a77c73
 
 The Qwen 63,501-token prompt at 1,183 t/s and the Huihui 128K `pp512` row at 242.1 t/s are not
 the same measurement. The older llm-visuals mixed-traffic aggregate of 2.31 Wh/1k generated is
-also not a matched comparison; this Qwen run used a fixed 481-token prompt and 128 output.
+also not a matched comparison; the Qwen rows use fixed prompts and no prefix cache.
 
 [Full Qwen4 measurements and caveats](RESULTS.md#qwen4-35b-a3b-and-the-llamaperf-measurement-method-2026-12-04).
 

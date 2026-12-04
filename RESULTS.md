@@ -223,7 +223,7 @@ rule and do not remove it while a benchmark is running.
 
 The Qwen4 unit was moved from the measured IQ2_XXS 128K/q8 configuration to UD-IQ2_S.
 At 96K, IQ2_S with q8 KV left only 0.56 GiB free; q4 KV left 1.15 GiB. The live service now
-runs IQ2_S at 128K with q4_0 KV, using 15.06 GiB and leaving 0.93 GiB free; tool calling works.
+runs IQ2_S at 128K with q4_0 KV, using 15.34 GiB at peak and leaving 0.64 GiB free; tool calling works.
 
 The llamaperf speed rows were measured on IQ2_XXS at 128K/q8. They are historical
 measurements, not the current IQ2_S 128K/q4 service. The HARD-51 pilot ran at 96K before the
@@ -246,7 +246,8 @@ Peak VRAM was 15.11 GiB. The model is `unsloth/Qwen4-35B-A3B-GGUF` revision
 Input was 481 tokens and output was 128 tokens per run. The 128K context was allocated but
 not filled.
 
-Published report: https://llamaperf.com/report/8bb05178-da4a-47f2-96b3-1ca3d22e506d
+Real 128K report: https://llamaperf.com/report/f5b9da82-b292-4503-87f7-534b93a77c73
+Earlier shallow report: https://llamaperf.com/report/8bb05178-da4a-47f2-96b3-1ca3d22e506d
 
 #### PPT energy
 
@@ -258,11 +259,12 @@ includes that floor; net energy subtracts it.
 | 481 input / 128 output, 3 runs | 1,588 t/s | 186.5 W | 0.648 Wh/1k generated | 0.540 Wh/1k generated |
 | 4,091 input / 1 output | 1,938 t/s | 276.4 W | 0.041 Wh/1k prompt | 0.037 Wh/1k prompt |
 | 63,501 input / 1 output | 1,183 t/s | 285.6 W | 0.066 Wh/1k prompt | 0.059 Wh/1k prompt |
+| **129,001 input / 128 output, cold** | **964 t/s** | **280.0 W** | **0.080 Wh/1k prompt (10.35 Wh total)** | **0.071 Wh/1k prompt** |
 
-The short runs had no prefix cache. The 64K prompt was a cold run with no warmup. Peak VRAM was
-14.69 GiB for the short runs and 14.91 GiB for the 64K prompt. The old llm-visuals aggregate
-was 2.31 Wh/1k generated tokens over mixed local traffic, so this is a lower-energy workload,
-not a matched measurement.
+The short and 4K runs used no prefix cache; the 4K prompt had a warmup, the 64K and 129K prompts
+did not. Peak VRAM was 14.69 GiB for the short runs, 14.91 GiB at 64K, and 15.34 GiB at 129K.
+The old llm-visuals aggregate was 2.31 Wh/1k generated tokens over mixed local traffic, so this
+is a lower-energy workload, not a matched measurement.
 
 ### Real-world task: NodeBB-8168c6c4 (2026-12-04)
 
