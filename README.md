@@ -6,20 +6,27 @@
 
 **A 26B-class Inkling model writes 55.5 tokens a second at 64K context, 52.5 at 96K, and 49.7 at
 128K on the d4adfb47 build.**
-**The production Huihui unit serves 96K of context on a 2020 consumer card through Vulkan, next to
-a running compositor. No ROCm, no CUDA, no cloud.**
+
+**Qwen4-35B-A3B writes 98.4 tokens a second at 128K context on the same card, at 0.65 Wh per
+1k generated tokens gross.**
+
+**The Huihui unit serves 96K of context on a 2020 consumer card through Vulkan, next to a running
+compositor. No ROCm, no CUDA, no cloud.**
 
 On a 16 GB card the question is not whether the model fits, but whether it fits with a desktop
-running. This repository measures llama.cpp throughput and memory for Inkling 2 Mini and its
-Huihui abliterated variant on an RX 6800 XT 16 GB (RDNA2, `gfx1030`).
+running. This repository measures llama.cpp throughput, memory and GPU energy for Inkling 2 Mini,
+its Huihui abliterated variant, and Qwen4-35B-A3B on an RX 6800 XT 16 GB (RDNA2, `gfx1030`).
 
 **Hardware:** Ryzen 5 5600X, 32 GB RAM, AMD Radeon RX 6800 XT 16 GB.
 
 **Models:** Huihui-Inkling-2-Mini-abliterated GSQ-RCO IQ3_S (10.64 GiB), Inkling 2 Mini
-UD-Q3_K_XL (12.68 GiB), and IQ4_NL (16.41 GiB).
-**Software:** llama.cpp d4adfb47 for the Huihui production unit, b12669 for the original Inkling
-unit, and e6d624b as the older baseline. `GGML_VULKAN=ON`, Vulkan/RADV. HIP is disabled: ROCm
-10.1 segfaults on `hipStreamCreate` here, and Vulkan does not need it.
+UD-Q3_K_XL (12.68 GiB), and IQ4_NL (16.41 GiB). Qwen4-35B-A3B UD-IQ2_S (14.02 GB plus an
+11.52 GB PLE/engram shard).
+
+**Software:** llama.cpp d4adfb47 for the Huihui production unit, b12973 for Qwen4-35B-A3B,
+b12669 for the original Inkling unit, and e6d624b as the older baseline. `GGML_VULKAN=ON`,
+Vulkan/RADV. HIP is disabled: ROCm 10.1 segfaults on `hipStreamCreate` here, and Vulkan does
+not need it.
 
 ## Headline
 
@@ -41,14 +48,30 @@ engine gain, not a DSpark result; no drafter was used.
 The older e6d624b-to-b12669 rebuild that nearly doubled shallow throughput is kept in
 [RESULTS.md](RESULTS.md) as a historical baseline.
 
-## Live Huihui session
+## Qwen4-35B-A3B at 128K
 
-![llm-visuals view of the Huihui unit after 242 requests](docs/images/llm-visuals-huihui-rx6800xt-2026-12-03-20-21-23.png)
+Qwen4 has a different shape: 35B total, 3B active, and a separate 20B ngram table that stays
+on CPU/disk. It runs on the same card at 128K with IQ2_S and q4 KV, leaving about 0.9 GiB free.
 
-The `llm-visuals` view of the Huihui unit on 2026-12-03 is live-session telemetry, not a
-controlled benchmark. It covers 242 requests, 103,397 generated tokens, and 701,507 prefilled
-tokens. GPU energy is 396.4 Wh, and VRAM use is 14.0 of 16 GB.
-Mean decode falls from 59.6 t/s at 8K to 48.9 t/s at 96-101K.
+`llama-bench` cannot load the separate PLE shard in b12973 (`--ple` is not registered for
+`LLAMA_EXAMPLE_BENCH`), so these are `llama-server` `/completion` measurements, not a
+`llama-bench` row.
+
+| workload | prefill | generation | GPU energy |
+|---|---:|---:|---:|
+| 481 input / 128 output, median of 3 | 1,588 t/s | 98.4 t/s | 0.648 Wh/1k generated (0.540 net) |
+| 4,091 input / 1 output | 1,938 t/s | — | 0.041 Wh/1k prompt (0.037 net) |
+| 63,501 input / 1 output | 1,183 t/s | — | 0.066 Wh/1k prompt (0.059 net) |
+
+Peak VRAM was 14.9 GiB. The short runs used no prefix cache. Energy is GPU PPT from
+`power1_average`, sampled every 100 ms; gross includes the 31.1 W idle floor, net subtracts it.
+The 64K prompt was a cold run without a warmup.
+
+The short-prompt prefill is several times the Huihui result at long context, but the workloads
+are not identical. The energy number is the more useful comparison: the old llm-visuals mixed
+local traffic was 2.31 Wh/1k generated tokens, while this Qwen run is 0.648 Wh/1k gross.
+
+[Full Qwen4 measurements and caveats](RESULTS.md#qwen4-35b-a3b-and-the-llamaperf-measurement-method-2026-12-04).
 
 ## Context and memory with the desktop running
 
@@ -103,9 +126,9 @@ The build script fetches Vulkan headers into `/tmp` when the distro has none, cl
 
 ## Scope
 
-This is one machine, one model family, one GPU; the served unit uses no per-tensor overrides or
-thread tuning. On RDNA3/RDNA4 the matrix cores change these numbers substantially. The long
-context table is one run per depth and has no variance estimate.
+This is one machine, two model families, one GPU; the served units use no per-tensor overrides
+or thread tuning. On RDNA3/RDNA4 the matrix cores change these numbers substantially. The long
+context tables are one run per depth and have no variance estimate.
 
 ## License
 
