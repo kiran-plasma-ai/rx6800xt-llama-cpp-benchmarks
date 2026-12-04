@@ -71,6 +71,9 @@ The short-prompt prefill is several times the Huihui result at long context, but
 are not identical. The energy number is the more useful comparison: the old llm-visuals mixed
 local traffic was 2.31 Wh/1k generated tokens, while this Qwen run is 0.648 Wh/1k gross.
 
+The published llamaperf report is an earlier repeat on the same service at 1,509.8 t/s prefill
+and 97.2 t/s generation; the table above is the later median.
+
 [Full Qwen4 measurements and caveats](RESULTS.md#qwen4-35b-a3b-and-the-llamaperf-measurement-method-2026-12-04).
 
 ## Context and memory with the desktop running
